@@ -1,0 +1,8 @@
+# keep only the app source, iOS packaging and CI in the repo
+/*
+!/app/
+!/ios/
+!/.github/
+!/.gitignore
+!/README.md
+app/target/

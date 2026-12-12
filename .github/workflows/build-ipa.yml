@@ -1,0 +1,54 @@
+name: Build iPad IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      - name: Build for iOS (arm64)
+        working-directory: app
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        run: cargo build --release --target aarch64-apple-ios
+
+      - name: Package unsigned IPA
+        run: |
+          set -e
+          APP=build/Payload/FreePaintStudio.app
+          rm -rf build && mkdir -p "$APP"
+          cp app/target/aarch64-apple-ios/release/free-paint-studio "$APP/"
+          cp ios/Info.plist "$APP/Info.plist"
+          plutil -lint "$APP/Info.plist"
+          # ad-hoc signature; sideloading tools re-sign with your Apple ID
+          codesign --force --sign - "$APP"
+          (cd build && zip -qry ../FreePaintStudio.ipa Payload)
+          ls -lh FreePaintStudio.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FreePaintStudio-ipa
+          path: FreePaintStudio.ipa
+
+      - name: Publish as "latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest iPad build
+          prerelease: true
+          files: FreePaintStudio.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
